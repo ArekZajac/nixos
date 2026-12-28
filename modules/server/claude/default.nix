@@ -87,6 +87,23 @@ let
       echo "Done. Now, as arek: sudo systemctl start claude.target"
     '';
   };
+
+  # Lets Claude's sessions add and change page watches. Run again to change the token.
+  connectWatches = pkgs.writeShellApplication {
+    name = "claude-connect-watches";
+    runtimeInputs = [ claude pkgs.coreutils pkgs.gnused ];
+    text = ''
+      [ "$(id -un)" = claude ] || { echo "Run it as: sudo -iu claude claude-connect-watches"; exit 1; }
+      cd ${home}
+      echo "Paste an access token from changedetection.io: Settings, AI, MCP Server, Access tokens."
+      read -rsp "Token: " t; echo
+      t=$(echo "$t" | sed 's/\x1b\[20[01]~//g' | tr -cd 'A-Za-z0-9_')
+      [ -n "$t" ] || { echo "Nothing was pasted."; exit 1; }
+      claude mcp remove --scope user changedetection >/dev/null 2>&1 || true
+      claude mcp add --scope user --transport http changedetection http://127.0.0.1:5000/mcp/v1 --header "Authorization: Bearer $t" >/dev/null
+      claude mcp get changedetection | sed -n '/Status/p'
+    '';
+  };
 in
 {
   imports = [ ./jobs.nix ];
@@ -97,7 +114,7 @@ in
     isNormalUser = true;
     inherit home;
     homeMode = "0700";
-    packages = tools ++ [ setup ];
+    packages = tools ++ [ setup connectWatches ];
   };
   users.groups.claude = { };
   users.users.claude.group = "claude";

@@ -22,6 +22,8 @@ Does not boot:      Ventoy stick, F2, EFI/systemd/systemd-bootx64.efi
 1. sudo tailscale up, then sudo systemctl restart tailscale-serve-local
 2. sudo -iu claude claude-setup, then sudo systemctl start claude.target
 3. Make the logins in n8n, Uptime Kuma and changedetection.io (which has none until one is set)
+4. Import n8n/server-alerts.json into n8n and point the other two at it
+5. Turn on changedetection.io's MCP server, make a token, then sudo -iu claude claude-connect-watches
 
 ## Adding a container
 
