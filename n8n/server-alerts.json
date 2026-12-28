@@ -1,0 +1,372 @@
+{
+  "id": "serverAlerts0001",
+  "name": "Server alerts",
+  "nodes": [
+    {
+      "id": "uptime-kuma",
+      "name": "Uptime Kuma",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "uptime-kuma",
+        "options": {}
+      },
+      "webhookId": "server-uptime-kuma"
+    },
+    {
+      "id": "page-changed",
+      "name": "Page changed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "page-changed",
+        "options": {}
+      },
+      "webhookId": "server-page-changed"
+    },
+    {
+      "id": "claude-report",
+      "name": "Claude report",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        440
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "claude-report",
+        "options": {},
+        "responseMode": "lastNode"
+      },
+      "webhookId": "server-claude-report"
+    },
+    {
+      "id": "read-kuma",
+      "name": "Read Kuma",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Uptime Kuma: heartbeat.status is 0 for down and 1 for up.\nconst b = $input.first().json.body ?? {};\nconst m = b.monitor, h = b.heartbeat;\nif (!m || !h) return [{ json: { text: `Uptime Kuma: ${b.msg ?? 'test'}` } }];\nif (h.status === 1) return [{ json: { text: `✅ ${m.name} is back up.` } }];\nif (h.status !== 0) return [];\n// A monitor whose name starts with \"Backup\" is about backups, the rest are sites.\nconst job = /^backup/i.test(m.name) ? 'backup-failed' : 'site-down';\nreturn [{ json: {\n  text: `🔴 ${m.name}: ${h.msg || 'down'}\\nClaude is looking into it.`,\n  job,\n  event: { subject: m.name, address: m.url ?? '', message: h.msg ?? '', time: h.time ?? '' },\n} }];"
+      }
+    },
+    {
+      "id": "read-page",
+      "name": "Read page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        220
+      ],
+      "parameters": {
+        "jsCode": "// changedetection.io, through its json:// notification address.\nconst b = $input.first().json.body ?? {};\nreturn [{ json: {\n  job: 'page-changed',\n  event: { subject: String(b.title ?? 'page').slice(0, 200), change: String(b.message ?? '').slice(0, 30000) },\n} }];"
+      }
+    },
+    {
+      "id": "read-report",
+      "name": "Read report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        440
+      ],
+      "parameters": {
+        "jsCode": "// A finished report from Claude. Telegram takes 4096 characters a message.\nconst b = $input.first().json.body ?? {};\nconst text = String(b.report ?? '').trim();\nif (/^nothing that matters\\.?$/i.test(text)) return [{ json: { quiet: true } }];\nconst title = { 'site-down': 'Site report', 'backup-failed': 'Backup report', 'page-changed': 'Page changed', 'upgrade-failed': 'Server upgrade failed' }[b.job] ?? b.job;\nconst whole = `${b.status === 'done' ? '📋' : '⚠️'} ${title}\\n\\n${b.status === 'done' ? text : 'Claude could not finish this job.\\n' + text}`;\nreturn (whole.match(/[\\s\\S]{1,3500}/g) ?? []).map(text => ({ json: { text } }));"
+      }
+    },
+    {
+      "id": "is-there-a-job",
+      "name": "Is there a job",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        460,
+        110
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c-job",
+              "leftValue": "={{ $json.job }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "write-request",
+      "name": "Write request",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        570,
+        110
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { file: JSON.stringify({ job: $json.job, event: $json.event }) } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "make-job-file",
+      "name": "Make job file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        760,
+        110
+      ],
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "file",
+        "options": {
+          "fileName": "job.json"
+        }
+      }
+    },
+    {
+      "id": "ask-claude",
+      "name": "Ask Claude",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        980,
+        110
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/claude/inbox/n8n-{{ $now.toMillis() }}-{{ $itemIndex }}.json",
+        "options": {}
+      }
+    },
+    {
+      "id": "is-there-a-message",
+      "name": "Is there a message",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        460,
+        440
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c-text",
+              "leftValue": "={{ $json.text }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "telegram",
+      "name": "Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        680,
+        440
+      ],
+      "parameters": {
+        "chatId": "PUT YOUR CHAT ID HERE",
+        "text": "={{ $json.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "retryOnFail": true,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "nothing-to-send",
+      "name": "Nothing to send",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        680,
+        620
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Uptime Kuma": {
+      "main": [
+        [
+          {
+            "node": "Read Kuma",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Page changed": {
+      "main": [
+        [
+          {
+            "node": "Read page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude report": {
+      "main": [
+        [
+          {
+            "node": "Read report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Kuma": {
+      "main": [
+        [
+          {
+            "node": "Is there a message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Is there a job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read page": {
+      "main": [
+        [
+          {
+            "node": "Is there a job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read report": {
+      "main": [
+        [
+          {
+            "node": "Is there a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is there a job": {
+      "main": [
+        [
+          {
+            "node": "Write request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write request": {
+      "main": [
+        [
+          {
+            "node": "Make job file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Make job file": {
+      "main": [
+        [
+          {
+            "node": "Ask Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is there a message": {
+      "main": [
+        [
+          {
+            "node": "Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nothing to send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/London"
+  }
+}

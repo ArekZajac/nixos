@@ -62,7 +62,7 @@ let
       [ "$(id -un)" = claude ] || { echo "Run it as: sudo -iu claude claude-setup"; exit 1; }
       cd ${home}
       echo "1. GitHub. Paste a fine-grained token limited to the repos below, never this server's own config repo."
-      gh auth status >/dev/null 2>&1 || gh auth login --hostname github.com --git-protocol https --with-token < <(read -rsp "Token: " t; echo "$t")
+      gh auth status >/dev/null 2>&1 || gh auth login --hostname github.com --git-protocol https --with-token < <(read -rsp "Token: " t; echo "$t" | sed 's/\x1b\[20[01]~//g' | tr -cd 'A-Za-z0-9_')
       gh auth setup-git
       mkdir -p projects
       ${lib.concatStrings (lib.mapAttrsToList (name: repo:

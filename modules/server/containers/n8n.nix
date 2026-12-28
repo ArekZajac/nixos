@@ -7,6 +7,8 @@
     image = "docker.io/n8nio/n8n:2";
     pull = "newer";
     ports = [ "127.0.0.1:5678:5678" ];
+    # Fixed, so uptime-kuma and changedetection can reach it as http://n8n:5678.
+    extraOptions = [ "--ip=10.88.200.10" ];
     volumes = [
       "/var/lib/n8n:/home/node/.n8n"
       "/var/lib/claude-jobs/inbox:/claude/inbox"

@@ -5,6 +5,7 @@
     image = "docker.io/louislam/uptime-kuma:2";
     pull = "newer";
     ports = [ "127.0.0.1:3001:3001" ];
+    extraOptions = [ "--add-host=n8n:10.88.200.10" ];
     volumes = [ "/var/lib/uptime-kuma:/app/data" ];
     environment.TZ = "Europe/London";
   };
