@@ -4,9 +4,10 @@
   virtualisation.oci-containers.containers = {
 
     beszel = {
-      image = "henrygd/beszel:latest";
+      image = "docker.io/henrygd/beszel:latest";
+      pull = "newer";
       autoStart = true;
-      ports = [ "8090:8090" ];
+      ports = [ "127.0.0.1:8090:8090" ];
       volumes = [
         "/var/lib/beszel:/beszel_data"
         "/var/lib/beszel-socket:/beszel_socket"
@@ -17,10 +18,13 @@
     };
 
     beszel-agent = {
-      image = "henrygd/beszel-agent:latest";
+      image = "docker.io/henrygd/beszel-agent:latest";
+      pull = "newer";
       autoStart = true;
       extraOptions = [ "--network=host" ];
       volumes = [
+        # Read-only stops the file being replaced, not commands sent through it:
+        # this container is trusted as much as root.
         "/run/podman/podman.sock:/var/run/docker.sock:ro"
         "/var/lib/beszel-socket:/beszel_socket"
       ];

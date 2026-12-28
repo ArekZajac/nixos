@@ -1,27 +1,27 @@
-{ config, ... }:
+# The glue: takes events from Uptime Kuma, changedetection.io and schedules, and
+# asks for a Claude job by writing a file to /claude/inbox. See ../claude/jobs.nix.
+{ ... }:
 
 {
   virtualisation.oci-containers.containers.n8n = {
-    image = "n8nio/n8n:latest";
-    autoStart = true;
-    ports = [ "5678:5678" ];
-    volumes = [ "/var/lib/n8n:/home/node/.n8n" ];
-    environmentFiles = [
-      config.age.secrets.n8n-user.path
-      config.age.secrets.n8n-password.path
+    image = "docker.io/n8nio/n8n:2";
+    pull = "newer";
+    ports = [ "127.0.0.1:5678:5678" ];
+    volumes = [
+      "/var/lib/n8n:/home/node/.n8n"
+      "/var/lib/claude-jobs/inbox:/claude/inbox"
+      "/run/postgresql:/run/postgresql"
     ];
     environment = {
-      N8N_HOST = "0.0.0.0";
-      N8N_PORT = "5678";
-      N8N_PROTOCOL = "http";
-      N8N_SECURE_COOKIE = "false";
+      N8N_PROXY_HOPS = "1";
+      N8N_RESTRICT_FILE_ACCESS_TO = "/claude/inbox";
+      N8N_BLOCK_ENV_ACCESS_IN_NODE = "true";
+      N8N_DIAGNOSTICS_ENABLED = "false";
       GENERIC_TIMEZONE = "Europe/London";
       TZ = "Europe/London";
-      N8N_BASIC_AUTH_ACTIVE = "true";
     };
   };
 
-  systemd.tmpfiles.rules = [
-    "d /var/lib/n8n 0750 1000 1000 -"
-  ];
+  systemd.services.podman-n8n.after = [ "postgresql.target" ];
+  systemd.tmpfiles.rules = [ "d /var/lib/n8n 0750 1000 1000 -" ];
 }

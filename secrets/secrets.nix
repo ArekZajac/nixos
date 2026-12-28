@@ -8,10 +8,4 @@ in
 {
   "beszel-key.age".publicKeys = allKeys;
   "beszel-token.age".publicKeys = allKeys;
-  "n8n-user.age".publicKeys = allKeys;
-  "n8n-password.age".publicKeys = allKeys;
-  "stirling-user.age".publicKeys = allKeys;
-  "stirling-password.age".publicKeys = allKeys;
-  "hermes-api-key.age".publicKeys = allKeys;
-  "open-webui-api-key.age".publicKeys = allKeys;
 }

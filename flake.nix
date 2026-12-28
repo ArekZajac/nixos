@@ -2,7 +2,9 @@
   description = "NixOS configs";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";          # desktop
+    nixpkgs-server.url = "github:NixOS/nixpkgs/nixos-26.11";   # server
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable"; # Claude Code only
     agenix = {
       url = "github:ryantm/agenix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -16,10 +18,10 @@
     };
   };
 
-  outputs = inputs@{ self, nixpkgs, agenix, home-manager, ... }:
+  outputs = inputs@{ self, nixpkgs, nixpkgs-server, agenix, home-manager, ... }:
     let
-      mkHost = { hostname, system ? "x86_64-linux", extraModules ? [ ] }:
-        nixpkgs.lib.nixosSystem {
+      mkHost = { hostname, system ? "x86_64-linux", pkgsInput ? nixpkgs, extraModules ? [ ] }:
+        pkgsInput.lib.nixosSystem {
           inherit system;
           specialArgs = { inherit inputs; };
           modules = [
@@ -47,7 +49,7 @@
         };
 
         # Server: headless, no Home Manager / desktop modules.
-        server = mkHost { hostname = "server"; };
+        server = mkHost { hostname = "server"; pkgsInput = nixpkgs-server; };
       };
 
       packages.x86_64-darwin.agenix = agenix.packages.x86_64-darwin.agenix;

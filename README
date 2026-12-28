@@ -1,1 +1,29 @@
 # NIXOS CONFIGS
+
+desktop: gaming workstation, NixOS 25.11
+server:  runs Claude Code, NixOS 26.11, an Acer laptop with a locked BIOS
+
+## Server
+
+hosts/server/secure-boot.nix   boots with Secure Boot on through shim. Read it before touching the bootloader.
+modules/server/claude/         Claude Code, its limits, and the jobs that run unattended
+modules/server/containers/     one file per podman container
+modules/server/browser.nix     Chrome that Claude drives and that can be watched from a phone
+modules/server/database.nix    Postgres: the "facts" database, and databases for test copies of apps
+modules/server/tailscale.nix   which ports are shared on the tailnet
+modules/server/updates.nix     nightly upgrade, container refresh
+
+Install by hand:    sudo nixos-rebuild boot --refresh --flake github:ArekZajac/nixos/live#server
+Go back a version:  pick the older entry in the boot menu
+Does not boot:      Ventoy stick, F2, EFI/systemd/systemd-bootx64.efi
+
+## First-time setup
+
+1. sudo tailscale up, then sudo systemctl restart tailscale-serve-local
+2. sudo -iu claude claude-setup, then sudo systemctl start claude.target
+3. Make the logins in n8n, Uptime Kuma and changedetection.io (which has none until one is set)
+
+## Adding a container
+
+Copy one in modules/server/containers/, add it to default.nix, publish its port as
+"127.0.0.1:port:port", and add the port to tailscale.nix.
