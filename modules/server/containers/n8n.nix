@@ -16,6 +16,8 @@
     ];
     environment = {
       N8N_PROXY_HOPS = "1";
+      # Its address on the tailnet, or it sends Claude to localhost to sign in.
+      N8N_EDITOR_BASE_URL = "https://server.taile21fb5.ts.net:5678";
       N8N_RESTRICT_FILE_ACCESS_TO = "/claude/inbox";
       N8N_BLOCK_ENV_ACCESS_IN_NODE = "true";
       N8N_DIAGNOSTICS_ENABLED = "false";
