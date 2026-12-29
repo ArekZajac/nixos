@@ -11,6 +11,7 @@ modules/server/containers/     one file per podman container
 modules/server/browser.nix     Chrome that Claude drives and that can be watched from a phone
 modules/server/database.nix    Postgres: the "facts" database, and databases for test copies of apps
 modules/server/tailscale.nix   which ports are shared on the tailnet
+modules/server/backup.nix      nightly encrypted backup to Google Drive
 modules/server/updates.nix     nightly upgrade, container refresh
 
 Install by hand:    sudo nixos-rebuild boot --refresh --flake github:ArekZajac/nixos/live#server
@@ -24,6 +25,17 @@ Does not boot:      Ventoy stick, F2, EFI/systemd/systemd-bootx64.efi
 3. Make the logins in n8n, Uptime Kuma and changedetection.io (which has none until one is set)
 4. Import n8n/server-alerts.json into n8n and point the other two at it
 5. Turn on changedetection.io's MCP server, make a token, then sudo -iu claude claude-connect-watches
+
+6. Make a Google client, then from the Mac:
+   ssh -t -L 53682:127.0.0.1:53682 192.168.0.170 sudo backup-setup
+
+## Getting data back
+
+sudo restic-drive snapshots
+sudo restic-drive restore latest --target /tmp/restore
+Then stop the container, copy its folder from /tmp/restore/var/lib/backup/data to
+/var/lib with rsync -a, and start it. On a new machine, put the password from the
+password manager in /var/lib/backup/password and run backup-setup first.
 
 ## Adding a container
 

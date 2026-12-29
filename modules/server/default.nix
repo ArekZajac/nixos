@@ -4,6 +4,7 @@
   imports = [
     ./claude
     ./containers
+    ./backup.nix
     ./browser.nix
     ./database.nix
     ./tailscale.nix

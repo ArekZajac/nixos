@@ -52,10 +52,10 @@
     '';
   };
 
-  # On this disk only, so it covers a mistake and not a dead SSD.
+  # Copied to Google Drive with the rest, see backup.nix, which runs it at 03:00.
   services.postgresqlBackup = {
     enable = true;
     databases = [ "facts" ];
-    startAt = "03:30";
+    startAt = "15:00";
   };
 }
