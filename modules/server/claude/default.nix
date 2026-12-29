@@ -167,6 +167,9 @@ in
   environment.etc."claude-code/managed-settings.json".text = builtins.toJSON {
     permissions = {
       disableBypassPermissionsMode = "disable";
+      # A chat in the vault can work on the other projects, as on the Mac. Dev is a
+      # link to projects, and Claude Code checks a path by both names.
+      additionalDirectories = [ "${home}/projects" "${home}/Dev" ];
       deny = [ "Read(~/.claude/.credentials.json)" ];
     };
     sandbox = {
@@ -186,5 +189,7 @@ in
     };
   };
 
-  systemd.tmpfiles.rules = map (d: "d ${home}/${d} 0700 claude claude -") [ ".cargo" ".cache" "projects" ];
+  systemd.tmpfiles.rules = map (d: "d ${home}/${d} 0700 claude claude -") [ ".cargo" ".cache" "projects" ]
+    # The vault's notes call the projects ~/Dev/<name>, as on the Mac.
+    ++ [ "L ${home}/Dev - - - - ${home}/projects" ];
 }

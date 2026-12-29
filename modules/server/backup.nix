@@ -1,8 +1,9 @@
 # A nightly encrypted backup of what git does not hold, to his Google Drive.
 #
 # NixOS itself comes back from this repo, and the vault and apps from GitHub.
-# This covers the rest: the containers' data, the "facts" database, and the
-# server's own keys, which the .age secrets and Secure Boot depend on.
+# This covers the rest: the containers' data, the "facts" database, Claude's
+# chats and sandbox, and the server's own keys, which the .age secrets and Secure
+# Boot depend on. Claude's sign-ins are left out: signing in again is easy.
 #
 # First-time setup, from the Mac, so the Google sign-in can open there:
 #   ssh -t -L 53682:127.0.0.1:53682 192.168.0.170 sudo backup-setup
@@ -26,6 +27,15 @@ let
       systemctl stop "''${units[@]}"
       for a in ${toString apps}; do
         rsync -a --delete "/var/lib/$a/" "${dir}/data/$a/"
+      done
+      systemctl start "''${units[@]}"
+      claude=/var/lib/claude
+      for d in .claude/projects projects/sandbox; do
+        [ -d "$claude/$d" ] || continue
+        mkdir -p "${dir}/data/claude/$d"
+        # 24 is a file that went away while copying, which is normal in a live chat.
+        rsync -a --delete --exclude=node_modules --exclude=target --exclude=.venv \
+          "$claude/$d/" "${dir}/data/claude/$d/" || [ $? = 24 ]
       done
       rsync -a --delete /var/backup/postgresql/ ${dir}/data/postgresql/
       rsync -a --delete /var/lib/sbctl/ ${dir}/data/keys/sbctl/
