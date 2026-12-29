@@ -28,7 +28,13 @@ in
 
   users.users.browser = { isSystemUser = true; group = "browser"; inherit home; createHome = true; };
   users.groups.browser = { };
-  systemd.tmpfiles.rules = [ "D ${home}/tmp 0700 browser browser -" ];
+  # Emptied at boot only ("!"). "D" emptied it at every rebuild, which took away the
+  # sockets these services keep there and left the screen's web page dead.
+  systemd.tmpfiles.rules = [
+    "d ${home}/tmp 0700 browser browser -"
+    "R! ${home}/tmp/* - - - - -"
+    "R! ${home}/tmp/.X* - - - - -"
+  ];
 
   fonts.packages = [ pkgs.dejavu_fonts pkgs.liberation_ttf pkgs.noto-fonts-color-emoji ];
 

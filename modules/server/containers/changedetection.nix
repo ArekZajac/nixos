@@ -5,7 +5,7 @@
     image = "docker.io/dgtlmoon/changedetection.io:latest";
     pull = "newer";
     ports = [ "127.0.0.1:5000:5000" ];
-    extraOptions = [ "--add-host=n8n:10.88.200.10" "--add-host=chrome:10.88.200.11" ];
+    extraOptions = [ "--ip=10.88.200.12" "--add-host=n8n:10.88.200.10" "--add-host=chrome:10.88.200.11" ];
     dependsOn = [ "changedetection-chrome" ];
     volumes = [ "/var/lib/changedetection:/datastore" ];
     environment = {

@@ -31,11 +31,18 @@ let
     claude bubblewrap socat
     bash coreutils findutils gnugrep gnused gawk gnutar gzip unzip xz which file procps diffutils patch
     git gh openssh curl jq ripgrep fd tree
-    python3 nodejs
-    cargo rustc clippy rustfmt gcc pkg-config openssl openssl.dev sqlite
+    (python3.withPackages (p: [ p.pillow p.websocket-client ])) nodejs
+    cargo rustc clippy rustfmt gcc gnumake pkg-config openssl openssl.dev sqlite
+    chromium poppler-utils fontconfig.bin flyctl   # the vault's scripts, and Fly
     config.services.postgresql.package
     config.nix.package
   ];
+
+  # The app repos name his Mac's build folder in .cargo/config.toml. These win over it.
+  buildEnv = {
+    CARGO_TARGET_DIR = "${home}/projects/rust-target";
+    PKG_CONFIG_PATH = "${pkgs.openssl.dev}/lib/pkgconfig";
+  };
 
   # Shared by the sessions and the jobs.
   confined = {
@@ -126,7 +133,9 @@ in
       MemoryMax = "14G";
       CPUWeight = 50;
       TasksMax = 4000;
-      IPAddressAllow = "localhost";
+      # changedetection.io as well: its port on 127.0.0.1 is forwarded to this address,
+      # and the rule below sees the address it was forwarded to.
+      IPAddressAllow = [ "localhost" "10.88.200.12" ];
       # The home network, the tailnet, containers and link-local addresses.
       IPAddressDeny = [
         "10.0.0.0/8" "172.16.0.0/12" "192.168.0.0/16" "169.254.0.0/16" "100.64.0.0/10"
@@ -151,7 +160,7 @@ in
       StartLimitIntervalSec = 0;
     };
     path = tools;
-    environment = {
+    environment = buildEnv // {
       HOME = home;
       DISABLE_AUTOUPDATER = "1";   # the nightly upgrade does it
     };
