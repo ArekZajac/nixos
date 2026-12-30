@@ -13,20 +13,29 @@ let
   inherit (claudeServer) home claude tools confined;
   spool = "/var/lib/claude-jobs";
 
+  appRepos = [ "${home}/projects/stock-manager" "${home}/projects/jg-website" ];
+
+  # evidence: evidence.py looks at the site, Fly and the logs first, and the job is
+  # given what it found. The Fly tokens can deploy, so Claude itself has no way to use
+  # them here: that script runs fixed commands that only look.
   # A job that handles text from outside pages gets no vault, no web and no tools,
   # so nothing written on a page can make it leak or change anything.
   jobs = {
     site-down = {
       prompt = ./jobs/site-down.md;
       cwd = "${home}/projects/vault";
-      tools = "Read,Grep,Glob,WebFetch";
-      allow = "Read Grep Glob WebFetch(domain:jewellersgreen.co.uk) WebFetch(domain:staff.jewellersgreen.co.uk) WebFetch(domain:status.flyio.net)";
+      tools = "Read,Grep,Glob";
+      allow = "Read Grep Glob";
+      evidence = true;
+      dirs = appRepos;
     };
     backup-failed = {
       prompt = ./jobs/backup-failed.md;
       cwd = "${home}/projects/vault";
       tools = "Read,Grep,Glob";
       allow = "Read Grep Glob";
+      evidence = true;
+      dirs = appRepos;
     };
     page-changed = {
       prompt = ./jobs/page-changed.md;
@@ -44,6 +53,8 @@ let
 
   runner = pkgs.writers.writePython3Bin "claude-jobs" { flakeIgnore = [ "E501" "W503" ]; }
     (builtins.readFile ./jobs.py);
+  evidence = pkgs.writers.writePython3Bin "claude-evidence" { flakeIgnore = [ "E501" "W503" ]; }
+    (builtins.readFile ./evidence.py);
   jobsFile = pkgs.writeText "claude-jobs.json" (builtins.toJSON (lib.mapAttrs (_: j: j // { prompt = "${j.prompt}"; }) jobs));
 in
 {
@@ -70,6 +81,7 @@ in
       DISABLE_AUTOUPDATER = "1";
       CLAUDE_JOBS = jobsFile;
       CLAUDE_SPOOL = spool;
+      CLAUDE_EVIDENCE = lib.getExe evidence;
     };
     startLimitIntervalSec = 0;
     serviceConfig = confined // {
