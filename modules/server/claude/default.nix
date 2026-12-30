@@ -17,8 +17,8 @@ let
   };
   claude = unstable.claude-code;
 
-  # Each folder shows up as a place to start a session from the Claude apps. A
-  # repo is served once it has been cloned, so an unused line here does nothing.
+  # The folders claude-setup makes in ~/projects, cloning those with a repo. A chat in
+  # the vault can work on all of them.
   # wealth is left out on purpose: his finances stay on the Mac.
   projects = {
     vault         = "ArekZajac/AI";
@@ -26,6 +26,10 @@ let
     stock-manager = "ArekZajac/stock-manager";
     sandbox       = null;   # an empty folder for trying things
   };
+
+  # The ones with a Remote Control service, so a place to start a chat from the Claude
+  # apps. Only the vault: he starts every chat there, and each service keeps an empty one.
+  served = [ "vault" ];
 
   tools = with pkgs; [
     claude bubblewrap socat
@@ -84,12 +88,13 @@ let
       claude mcp get browser >/dev/null 2>&1 || claude mcp add --scope user browser -- ${lib.getExe pkgs.playwright-mcp} --cdp-endpoint http://127.0.0.1:9222
       echo "3. Claude. Sign in if asked, then leave with /exit."
       claude auth status >/dev/null 2>&1 || claude auth login
-      echo "4. Remote Control asks to trust each folder and to be turned on. Answer y, wait for the link, then press Ctrl+C."
-      for p in ${lib.concatStringsSep " " (lib.attrNames projects)}; do
-        [ -d "projects/$p" ] || continue
-        read -rp "   Start $p? [Y/n] " a; [ "$a" = n ] && continue
-        (cd "projects/$p" && claude remote-control) || true
-      done
+      echo "4. Remote Control asks to trust the folder and to be turned on. Answer y, wait for the link, then press Ctrl+C."
+      ${lib.concatMapStrings (name: ''
+        if [ -d projects/${name} ]; then
+          read -rp "   Start ${name}? [Y/n] " a
+          [ "$a" = n ] || (cd projects/${name} && claude remote-control) || true
+        fi
+      '') served}
       touch ${home}/.ready
       echo "Done. Now, as arek: sudo systemctl start claude.target"
     '';
@@ -166,11 +171,11 @@ in
     };
     serviceConfig = confined // {
       WorkingDirectory = "-${home}/projects/${name}";
-      ExecStart = "${lib.getExe claude} remote-control --spawn ${if repo == null then "same-dir" else "worktree"} --capacity 4 --no-create-session-in-dir --remote-control-session-name-prefix ${name}";
+      ExecStart = "${lib.getExe claude} remote-control --spawn ${if repo == null then "same-dir" else "worktree"} --capacity 4 --remote-control-session-name-prefix ${name}";
       Restart = "always";
       RestartSec = 60;
     };
-  }) projects;
+  }) (lib.getAttrs served projects);
 
   # Rules no project or session can loosen.
   environment.etc."claude-code/managed-settings.json".text = builtins.toJSON {
