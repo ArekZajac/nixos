@@ -56,7 +56,8 @@ let
       cwd = "${home}/.cache/brief-vault";
       tools = "Read,Grep,Glob,WebSearch,ToolSearch";
       allow = lib.concatStringsSep " " briefTools;
-      connectors = true;                   # Trello from his Claude account, and Kan
+      connectors = true;                   # Trello, from his Claude account
+      servers = "${home}/.config/kan/mcp.json";   # Kan, written by claude-connect-kan
     };
   };
 

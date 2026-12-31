@@ -73,6 +73,9 @@ def run(name, event):
     ]
     if not job.get("connectors"):
         command.append("--strict-mcp-config")
+    # Restricted mode skips the servers added with "claude mcp add".
+    if job.get("servers"):
+        command += ["--mcp-config", job["servers"]]
     if job["allow"]:
         command += ["--allowedTools", *job["allow"].split()]
     for folder in job.get("dirs", []):

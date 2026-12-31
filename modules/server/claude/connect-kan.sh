@@ -41,6 +41,9 @@ space=$(api GET /workspaces | jq -r '[.. | objects | select(.name? == "Projects"
 
 claude mcp remove --scope user kan >/dev/null 2>&1 || true
 claude mcp add --scope user --transport http kan "$here/api/v1/mcp" --header "Authorization: Bearer $(cat "$dir/key")" >/dev/null
+# The same again for the morning brief, which is not given the servers added above.
+jq -n --rawfile k "$dir/key" --arg u "$here/api/v1/mcp" \
+  '{mcpServers: {kan: {type: "http", url: $u, headers: {Authorization: ("Bearer " + ($k | rtrimstr("\n")))}}}}' > "$dir/mcp.json"
 claude mcp get kan | sed -n '/Status/p'
 
 echo "Open this on a device on the tailnet and make your own account:"
