@@ -1,8 +1,8 @@
 # A nightly encrypted backup of what git does not hold, to his Google Drive.
 #
 # NixOS itself comes back from this repo, and the vault and apps from GitHub.
-# This covers the rest: the containers' data, the "facts" database, Claude's
-# chats and sandbox, and the server's own keys, which the .age secrets and Secure
+# This covers the rest: the containers' data, the "facts" and "kan" databases,
+# Claude's chats and sandbox, and the server's own keys, which the .age secrets and Secure
 # Boot depend on. Claude's sign-ins are left out: signing in again is easy.
 #
 # First-time setup, from the Mac, so the Google sign-in can open there:
@@ -21,7 +21,7 @@ let
     runtimeInputs = with pkgs; [ coreutils rsync systemd ];
     text = ''
       units=(${lib.concatMapStringsSep " " (a: "podman-${a}.service") apps})
-      systemctl start postgresqlBackup-facts.service
+      systemctl start postgresqlBackup-facts.service postgresqlBackup-kan.service
       mkdir -p ${dir}/data/keys
       trap 'systemctl start "''${units[@]}"' EXIT
       systemctl stop "''${units[@]}"

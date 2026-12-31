@@ -87,7 +87,7 @@
         440
       ],
       "parameters": {
-        "jsCode": "// A finished report from Claude. Telegram takes 4096 characters a message.\nconst b = $input.first().json.body ?? {};\nconst text = String(b.report ?? '').trim();\nif (/^nothing that matters\\.?$/i.test(text)) return [{ json: { quiet: true } }];\nconst title = { 'site-down': 'Site report', 'backup-failed': 'Backup report', 'page-changed': 'Page changed', 'upgrade-failed': 'Server upgrade failed' }[b.job] ?? b.job;\nconst whole = `${b.status === 'done' ? '📋' : '⚠️'} ${title}\\n\\n${b.status === 'done' ? text : 'Claude could not finish this job.\\n' + text}`;\nreturn (whole.match(/[\\s\\S]{1,3500}/g) ?? []).map(text => ({ json: { text } }));"
+        "jsCode": "// A finished report from Claude. Telegram takes 4096 characters a message.\nconst b = $input.first().json.body ?? {};\nconst text = String(b.report ?? '').trim();\nif (/^nothing that matters\\.?$/i.test(text)) return [{ json: { quiet: true } }];\nconst title = { 'site-down': 'Site report', 'backup-failed': 'Backup report', 'page-changed': 'Page changed', 'upgrade-failed': 'Server upgrade failed', 'morning-brief': 'Morning brief' }[b.job] ?? b.job;\nconst whole = `${b.status === 'done' ? '📋' : '⚠️'} ${title}\\n\\n${b.status === 'done' ? text : 'Claude could not finish this job.\\n' + text}`;\nreturn (whole.match(/[\\s\\S]{1,3500}/g) ?? []).map(text => ({ json: { text } }));"
       }
     },
     {

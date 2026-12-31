@@ -116,6 +116,14 @@ let
       claude mcp get changedetection | sed -n '/Status/p'
     '';
   };
+
+  # Makes Claude's own account on Kan and the workspace, and prints the link he joins
+  # with. Run again for a new link, or with "mac" for the command his Mac needs.
+  connectKan = pkgs.writeShellApplication {
+    name = "claude-connect-kan";
+    runtimeInputs = [ claude pkgs.coreutils pkgs.curl pkgs.gnused pkgs.gawk pkgs.jq ];
+    text = builtins.readFile ./connect-kan.sh;
+  };
 in
 {
   imports = [ ./jobs.nix ];
@@ -126,7 +134,7 @@ in
     isNormalUser = true;
     inherit home;
     homeMode = "0700";
-    packages = tools ++ [ setup connectWatches ];
+    packages = tools ++ [ setup connectWatches connectKan ];
   };
   users.groups.claude = { };
   users.users.claude.group = "claude";
@@ -138,9 +146,9 @@ in
       MemoryMax = "14G";
       CPUWeight = 50;
       TasksMax = 4000;
-      # changedetection.io as well: its port on 127.0.0.1 is forwarded to this address,
-      # and the rule below sees the address it was forwarded to.
-      IPAddressAllow = [ "localhost" "10.88.200.12" ];
+      # changedetection.io and Kan as well: their ports on 127.0.0.1 are forwarded to these
+      # addresses, and the rule below sees the address it was forwarded to.
+      IPAddressAllow = [ "localhost" "10.88.200.12" "10.88.200.13" ];
       # The home network, the tailnet, containers and link-local addresses.
       IPAddressDeny = [
         "10.0.0.0/8" "172.16.0.0/12" "192.168.0.0/16" "169.254.0.0/16" "100.64.0.0/10"
@@ -184,7 +192,9 @@ in
       # A chat in the vault can work on the other projects, as on the Mac. Dev is a
       # link to projects, and Claude Code checks a path by both names.
       additionalDirectories = [ "${home}/projects" "${home}/Dev" ];
-      deny = [ "Read(~/.claude/.credentials.json)" ];
+      deny = [ "Read(~/.claude/.credentials.json)" ]
+        # On the boards Claude archives. Only he deletes.
+        ++ map (t: "mcp__kan__delete_${t}") [ "workspace" "board" "list" "card" ];
     };
     sandbox = {
       enabled = true;

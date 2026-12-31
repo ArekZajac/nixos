@@ -4,7 +4,8 @@
 #   { "job": "site-down", "event": { ...whatever the monitor sent... } }
 # It can only name a job from the list below, never supply instructions: the
 # event is handed over as data. A job looks into things and writes a report. It
-# cannot deploy, send, spend or change a repo.
+# cannot deploy, send, spend or change a repo. The morning brief may also change cards
+# on his boards.
 #
 # The report goes to n8n's webhook "claude-report", which passes it on to him.
 { config, pkgs, lib, claudeServer, ... }:
@@ -49,6 +50,33 @@ let
       tools = "";
       allow = "";
     };
+    morning-brief = {
+      prompt = ./jobs/morning-brief.md;
+      facts = lib.getExe briefFacts;       # run first, and makes the folder below
+      cwd = "${home}/.cache/brief-vault";
+      tools = "Read,Grep,Glob,WebSearch,ToolSearch";
+      allow = lib.concatStringsSep " " briefTools;
+      connectors = true;                   # Trello from his Claude account, and Kan
+    };
+  };
+
+  # The brief sees web search results and changes cards, so it has no commands, no way to
+  # open an address, and only the card tools below: nothing that archives or deletes.
+  briefTools = [ "Read" "Grep" "Glob" "WebSearch" "ToolSearch" ]
+    ++ map (t: "mcp__claude_ai_Trello__trello${t}") [
+      "ReadBoard" "ReadList" "ReadCard" "ReadChecklist" "WriteCard" "WriteChecklist"
+    ]
+    ++ map (t: "mcp__kan__${t}") [
+      "list_workspaces" "list_workspace_members" "list_boards" "get_board" "get_card"
+      "get_card_activities" "search_workspace" "create_card" "update_card"
+      "add_card_member" "remove_card_member" "add_card_label" "remove_card_label"
+      "add_card_comment" "create_checklist" "create_checklist_item" "update_checklist_item"
+    ];
+
+  briefFacts = pkgs.writeShellApplication {
+    name = "claude-brief-facts";
+    runtimeInputs = with pkgs; [ coreutils git gh ];
+    text = builtins.readFile ./brief-facts.sh;
   };
 
   runner = pkgs.writers.writePython3Bin "claude-jobs" { flakeIgnore = [ "E501" "W503" ]; }
@@ -90,6 +118,22 @@ in
       ReadWritePaths = [ home spool ];
       TimeoutStartSec = "2h";
     };
+  };
+
+  # At 07:00, once ~/.brief-here exists. Until then his brief comes from the scheduled
+  # task in Anthropic's cloud, and two would both edit the boards.
+  systemd.services.morning-brief = {
+    description = "Ask for the morning brief";
+    startAt = "07:00";
+    unitConfig.ConditionPathExists = "${home}/.brief-here";
+    serviceConfig.Type = "oneshot";
+    path = [ pkgs.coreutils ];
+    script = ''
+      new=$(mktemp ${spool}/.brief.XXXXXX)
+      echo '{"job": "morning-brief", "event": {}}' > "$new"
+      chmod 644 "$new"
+      mv "$new" "${spool}/inbox/brief-$(date +%s).json"
+    '';
   };
 
   # Separate, because Claude's own services cannot reach a container.

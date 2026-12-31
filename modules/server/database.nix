@@ -1,5 +1,5 @@
-# One Postgres for two things: data that builds up over time and does not suit
-# the vault, and throwaway databases for test copies of apps.
+# One Postgres for three things: data that builds up over time and does not suit
+# the vault, Kan's boards, and throwaway databases for test copies of apps.
 #
 # There are no passwords: a program signs in as the system user it runs as, over
 # the socket in /run/postgresql, and nothing listens on the network.
@@ -11,19 +11,22 @@
     package = pkgs.postgresql_17;
     enableTCPIP = false;
     settings.listen_addresses = pkgs.lib.mkForce "";
-    ensureDatabases = [ "claude" "facts" ];
+    ensureDatabases = [ "claude" "facts" "kan" ];
     ensureUsers = [
       { name = "claude"; ensureDBOwnership = true; ensureClauses.createdb = true; }
       { name = "n8n"; }
+      { name = "kan"; ensureDBOwnership = true; }
     ];
-    # n8n's container runs as user 1000, which is arek on this machine.
+    # n8n's and Kan's containers run as user 1000, which is arek on this machine.
     identMap = ''
       n8n arek n8n
+      kan arek kan
       own /^(.*)$ \1
     '';
     authentication = pkgs.lib.mkForce ''
       local all postgres peer
       local facts n8n peer map=n8n
+      local kan kan peer map=kan
       local all all peer map=own
     '';
   };
@@ -55,7 +58,7 @@
   # Copied to Google Drive with the rest, see backup.nix, which runs it at 03:00.
   services.postgresqlBackup = {
     enable = true;
-    databases = [ "facts" ];
+    databases = [ "facts" "kan" ];
     startAt = "15:00";
   };
 }

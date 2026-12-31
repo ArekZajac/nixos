@@ -8,6 +8,7 @@ let
     beszel = 8090;
     n8n = 5678;
     uptime-kuma = 3001;
+    kan = 3002;
     changedetection = 5000;
     browser = 6080;
   };

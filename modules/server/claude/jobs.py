@@ -43,9 +43,20 @@ def evidence(event):
         return f"The evidence could not be collected: {error}"
 
 
+def facts(script):
+    """What a job's own script gathers before it starts."""
+    try:
+        done = subprocess.run([script], text=True, capture_output=True, timeout=300)
+        return (done.stdout + done.stderr[-1000:])[:MAX_EVENT]
+    except (subprocess.TimeoutExpired, OSError) as error:
+        return f"The facts could not be collected: {error}"
+
+
 def run(name, event):
     job = JOBS[name]
     text = json.dumps(event, indent=1, ensure_ascii=False)[:MAX_EVENT]
+    if job.get("facts"):
+        text += "\n\n" + facts(job["facts"])
     if job.get("evidence"):
         text += "\n\nThe evidence:\n\n" + evidence(event)
     # Cannot be closed early from inside the event.
@@ -58,8 +69,10 @@ def run(name, event):
     )
     command = [
         CLAUDE, "-p", "--restricted", "--output-format", "text", "--permission-mode", "dontAsk",
-        "--strict-mcp-config", "--no-session-persistence", "--tools", job["tools"],
+        "--no-session-persistence", "--tools", job["tools"],
     ]
+    if not job.get("connectors"):
+        command.append("--strict-mcp-config")
     if job["allow"]:
         command += ["--allowedTools", *job["allow"].split()]
     for folder in job.get("dirs", []):
