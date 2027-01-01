@@ -179,7 +179,7 @@ in
     };
     serviceConfig = confined // {
       WorkingDirectory = "-${home}/projects/${name}";
-      ExecStart = "${lib.getExe claude} remote-control --spawn ${if repo == null then "same-dir" else "worktree"} --capacity 4 --permission-mode auto --remote-control-session-name-prefix ${name}";
+      ExecStart = "${lib.getExe claude} remote-control --spawn ${if repo == null then "same-dir" else "worktree"} --capacity 8 --permission-mode auto --remote-control-session-name-prefix ${name}";
       Restart = "always";
       RestartSec = 60;
     };
