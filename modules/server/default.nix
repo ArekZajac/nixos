@@ -24,6 +24,8 @@
   };
   virtualisation.oci-containers.backend = "podman";
 
+  documentation.doc.enable = false;   # Python's manual does not build
+
   # Only SSH is open to the home network (services.openssh opens it). Everything
   # else listens on 127.0.0.1 and is reached over Tailscale, see tailscale.nix.
   # A container port published on 0.0.0.0 skips this firewall, so always publish
