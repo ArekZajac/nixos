@@ -1,7 +1,8 @@
 """What each open chat is doing right now, for the dots in his Mac's menu bar.
 
-GET / answers a list of the chats that are working or waiting for him, oldest first.
-Claude Code keeps a file per running chat that says busy, waiting or idle. What a busy
+GET / answers a list of the chats that are not idle, oldest first. Claude Code keeps a
+file per running chat that says busy, waiting, idle or shell, which is idle with a
+command still running in the background. What a busy
 one is doing comes from the end of its transcript. Only reads, and only on 127.0.0.1;
 tailscale.nix shares it on the tailnet.
 """
@@ -23,6 +24,8 @@ ASKS = {"AskUserQuestion", "ExitPlanMode"}
 LOOKS = re.compile(r"(?:cd\s+\S+\s*(?:&&|;|\n)\s*)?(?:cat|ls|head|tail|grep|rg|find|fd|tree|wc|stat|file|jq|sed -n"
                    r"|git (?:-C \S+ )?(?:status|log|diff|show|fetch))\b")
 
+ENDED = re.compile(r"<task-id>([\w-]+)</task-id>")
+
 cache = {}              # transcript path -> (size, activity, prompt)
 
 
@@ -43,7 +46,8 @@ def kind(name, given):
 
 
 def activity(path):
-    """The tool still without a result, else thinking; and the start of his last message."""
+    """The tool still without a result, else agents it has stopped to wait for, else
+    thinking; and the start of his last message."""
     size = path.stat().st_size
     if path in cache and cache[path][0] == size:
         return cache[path][1:]
@@ -52,7 +56,7 @@ def activity(path):
         lines = f.read().split(b"\n")
     if size > TAIL:
         lines = lines[1:]
-    open_tools, prompt = {}, None
+    open_tools, agents, stopped, prompt = {}, set(), False, None
     for line in lines:
         try:
             entry = json.loads(line)
@@ -60,9 +64,18 @@ def activity(path):
             continue        # the line being written
         if entry.get("type") == "last-prompt":
             prompt = entry.get("lastPrompt") or prompt
+        if b"<task-notification>" in line:
+            agents -= set(ENDED.findall(line.decode(errors="replace")))
+        result = entry.get("toolUseResult")
+        if isinstance(result, dict):
+            if result.get("status") == "async_launched":
+                agents.add(result.get("agentId"))
+            agents.discard(result.get("task_id"))       # stopped by hand
         if entry.get("isSidechain") or entry.get("type") not in ("assistant", "user"):
             continue
-        content = (entry.get("message") or {}).get("content")
+        message = entry.get("message") or {}
+        stopped = entry["type"] == "assistant" and message.get("stop_reason") == "end_turn"
+        content = message.get("content")
         if not isinstance(content, list):
             content = []
         results = [b for b in content if b.get("type") == "tool_result"]
@@ -73,7 +86,7 @@ def activity(path):
         for b in content:
             if b.get("type") == "tool_use":
                 open_tools[b["id"]] = kind(b["name"], b.get("input") or {})
-    now = "thinking"
+    now = "agents" if agents and stopped else "thinking"
     if open_tools:
         now = "waiting" if "waiting" in open_tools.values() else list(open_tools.values())[-1]
     prompt = prompt or (cache.get(path) or (0, 0, None))[2]
@@ -95,15 +108,15 @@ def chats():
     for file in (CLAUDE / "sessions").glob("*.json"):
         try:
             chat = json.loads(file.read_text())
-            if chat.get("status") not in ("busy", "waiting") or not alive(chat):
+            if chat.get("status") not in ("busy", "waiting", "shell") or not alive(chat):
                 continue
             sid = chat["sessionId"]
             doing, prompt = "thinking", None
             paths = list((CLAUDE / "projects").glob(f"*/{sid}.jsonl"))
             if paths:
                 doing, prompt = activity(max(paths, key=lambda p: p.stat().st_mtime))
-            if chat["status"] == "waiting":
-                doing = "waiting"
+            if chat["status"] != "busy":
+                doing = {"waiting": "waiting", "shell": "background"}[chat["status"]]
             found.append({
                 "id": sid,
                 "doing": doing,

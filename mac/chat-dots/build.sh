@@ -19,8 +19,9 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 swiftc -O -swift-version 5 main.swift Dots.swift -o "$work/chat-dots"
 
-mkdir -p "$app/Contents/MacOS" "$HOME/Library/LaunchAgents"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$HOME/Library/LaunchAgents"
 cp "$work/chat-dots" "$app/Contents/MacOS/chat-dots"
+cp knock.mp3 "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -29,7 +30,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>$name</string>
   <key>CFBundleExecutable</key><string>chat-dots</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleShortVersionString</key><string>1.1</string>
   <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST

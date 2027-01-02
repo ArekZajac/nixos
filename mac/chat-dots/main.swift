@@ -6,7 +6,7 @@ let address = URL(string: ProcessInfo.processInfo.environment["CHAT_DOTS_URL"]
     ?? "https://server.taile21fb5.ts.net:3180/")!
 let side: CGFloat = 18
 let fade = 0.35             // seconds to grow in or shrink away
-let orange = NSColor(srgbRed: 0.85, green: 0.47, blue: 0.34, alpha: 1)
+let framesPerSecond = 60.0
 let yellow = NSColor(srgbRed: 0.96, green: 0.74, blue: 0.16, alpha: 1)
 
 struct Chat: Decodable {
@@ -17,12 +17,30 @@ struct Chat: Decodable {
     let url: String?
 }
 
+/// The soft knock when a chat finishes its turn or needs him. Off and on from any icon's menu.
+@MainActor
+enum Knock {
+    private static let sound = Bundle.main.url(forResource: "knock", withExtension: "mp3")
+        .flatMap { NSSound(contentsOf: $0, byReference: false) }
+
+    static var on: Bool {
+        get { !UserDefaults.standard.bool(forKey: "silent") }
+        set { UserDefaults.standard.set(!newValue, forKey: "silent") }
+    }
+
+    static func play() {
+        guard on else { return }
+        sound?.stop()       // it does not start again while still playing
+        sound?.play()
+    }
+}
+
 /// One chat's place in the menu bar.
 @MainActor
 final class Icon: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: side + 4)
     private var chat: Chat
-    private var doing = Doing.thinking
+    private(set) var doing = Doing.thinking
     private var changed = Date()
     private let born = Date()
     private var leaving: Date?
@@ -48,6 +66,8 @@ final class Icon: NSObject, NSMenuDelegate {
         item.button?.setAccessibilityLabel("Claude chat, \(doing.label)")
     }
 
+    var isLeaving: Bool { leaving != nil }
+
     func leave() {
         if leaving == nil { leaving = Date() }
     }
@@ -60,8 +80,9 @@ final class Icon: NSObject, NSMenuDelegate {
             if size <= 0 { return false }
         }
         let shown = dots(doing, at: -changed.timeIntervalSinceNow)
-        let colour = doing == .waiting ? yellow : orange
-        item.button?.image = NSImage(size: NSSize(width: side, height: side), flipped: false) { _ in
+        // A template image is coloured by the menu bar, like the other icons. Yellow stays yellow.
+        let colour = doing == .waiting ? yellow : .black
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { _ in
             for dot in shown {
                 let r = CGFloat(dot.radius * size) * side
                 let x = CGFloat(0.5 + (dot.x - 0.5) * size) * side
@@ -71,6 +92,8 @@ final class Icon: NSObject, NSMenuDelegate {
             }
             return true
         }
+        image.isTemplate = doing != .waiting
+        item.button?.image = image
         return true
     }
 
@@ -91,11 +114,19 @@ final class Icon: NSObject, NSMenuDelegate {
         if chat.url != nil {
             menu.addItem(withTitle: "Open chat", action: #selector(openChat), keyEquivalent: "").target = self
         }
+        let sound = menu.addItem(withTitle: "Sound", action: #selector(switchSound), keyEquivalent: "")
+        sound.target = self
+        sound.state = Knock.on ? .on : .off
         menu.addItem(withTitle: "Quit Chat Dots", action: #selector(quit), keyEquivalent: "").target = self
     }
 
     @objc private func openChat() {
         if let url = chat.url.flatMap({ URL(string: $0) }), url.host == "claude.ai" { NSWorkspace.shared.open(url) }
+    }
+
+    @objc private func switchSound() {
+        Knock.on.toggle()
+        Knock.play()
     }
 
     @objc private func quit() {
@@ -107,6 +138,7 @@ final class Icon: NSObject, NSMenuDelegate {
 final class Dots: NSObject, NSApplicationDelegate {
     private var icons: [String: Icon] = [:]
     private var animation: Timer?
+    private var awake: NSObjectProtocol?
     private var failures = 0
     private let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
@@ -132,6 +164,7 @@ final class Dots: NSObject, NSApplicationDelegate {
     private func answered(_ chats: [Chat]?) {
         if let chats {
             failures = 0
+            if knocks(chats) { Knock.play() }
             show(chats)
         } else {
             failures += 1
@@ -142,6 +175,16 @@ final class Dots: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Has a chat come to need him, or ended its turn, since the last answer?
+    private func knocks(_ chats: [Chat]) -> Bool {
+        let now = Dictionary(chats.map { ($0.id, $0.doing) }, uniquingKeysWith: { $1 })
+        let needsHim = chats.contains { $0.doing == "waiting" && icons[$0.id]?.doing != .waiting }
+        let ended = icons.contains { id, icon in
+            !icon.isLeaving && icon.doing != .background && (now[id] ?? "background") == "background"
+        }
+        return needsHim || ended
+    }
+
     private func show(_ chats: [Chat]) {
         for chat in chats {
             if let icon = icons[chat.id] { icon.update(chat) } else { icons[chat.id] = Icon(chat) }
@@ -149,7 +192,10 @@ final class Dots: NSObject, NSApplicationDelegate {
         let open = Set(chats.map { $0.id })
         for (id, icon) in icons where !open.contains(id) { icon.leave() }
         if !icons.isEmpty && animation == nil {
-            let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { _ in
+            // Without this macOS slows the timers of an app with no window, and the dots stutter.
+            awake = ProcessInfo.processInfo.beginActivity(
+                options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical], reason: "Moving the dots")
+            let timer = Timer(timeInterval: 1 / framesPerSecond, repeats: true) { _ in
                 MainActor.assumeIsolated { self.frame() }
             }
             RunLoop.main.add(timer, forMode: .common)   // keeps moving while a menu is open
@@ -165,6 +211,8 @@ final class Dots: NSObject, NSApplicationDelegate {
         if icons.isEmpty {
             animation?.invalidate()
             animation = nil
+            if let awake { ProcessInfo.processInfo.endActivity(awake) }
+            awake = nil
         }
     }
 }

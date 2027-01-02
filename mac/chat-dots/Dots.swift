@@ -3,7 +3,7 @@
 import Foundation
 
 enum Doing: String, CaseIterable {
-    case thinking, reading, web, editing, running, agents, waiting
+    case thinking, reading, web, editing, running, agents, background, waiting
 
     var label: String {
         switch self {
@@ -13,6 +13,7 @@ enum Doing: String, CaseIterable {
         case .editing: return "Editing"
         case .running: return "Running something"
         case .agents: return "Waiting for its agents"
+        case .background: return "Waiting on a background task"
         case .waiting: return "Waiting for you"
         }
     }
@@ -64,6 +65,13 @@ func dots(_ doing: Doing, at t: Double) -> [Dot] {
             if i == 0 { return Dot(x: 0.5, y: 0.5, radius: 0.15, alpha: 1) }
             let angle = (t / 1.5 + n / 2) * 2 * .pi
             return Dot(x: 0.5 + 0.36 * cos(angle), y: 0.5 + 0.36 * sin(angle), radius: 0.085, alpha: 0.85)
+        case .background:
+            // Three resting side by side, the outer two swinging out in turn, like a cradle.
+            let turn = (t / 2.2).truncatingRemainder(dividingBy: 1) * 2
+            let out = turn < 1 ? (i == 0 ? sin(turn * .pi) : 0) : (i == 2 ? sin((turn - 1) * .pi) : 0)
+            let outward = Double(i - 1)
+            return Dot(x: 0.5 + 0.21 * outward + 0.16 * out * outward, y: 0.44 + 0.2 * out * out,
+                       radius: 0.1, alpha: 0.75)
         case .waiting:
             // A row that stays put and breathes. Drawn in yellow.
             let b = wave(t / 1.8)
