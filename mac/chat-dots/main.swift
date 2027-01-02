@@ -4,8 +4,7 @@ import AppKit
 
 let address = URL(string: ProcessInfo.processInfo.environment["CHAT_DOTS_URL"]
     ?? "https://server.taile21fb5.ts.net:3180/")!
-let side: CGFloat = 18
-let fade = 0.35             // seconds to grow in or shrink away
+let side: CGFloat = 22
 let framesPerSecond = 60.0
 let yellow = NSColor(srgbRed: 0.96, green: 0.74, blue: 0.16, alpha: 1)
 
@@ -38,15 +37,17 @@ enum Knock {
 /// One chat's place in the menu bar.
 @MainActor
 final class Icon: NSObject, NSMenuDelegate {
-    private let item = NSStatusBar.system.statusItem(withLength: side + 4)
+    private let item = NSStatusBar.system.statusItem(withLength: side + 2)
     private var chat: Chat
-    private(set) var doing = Doing.thinking
-    private var changed = Date()
-    private let born = Date()
-    private var leaving: Date?
+    private(set) var doing: Doing       // what it is doing; the dots can be a moment behind
+    private(set) var isLeaving = false
+    private var player: Player
+    private var drawn = Date()
 
     init(_ chat: Chat) {
         self.chat = chat
+        doing = Doing(rawValue: chat.doing) ?? .running
+        player = Player(doing)
         super.init()
         let menu = NSMenu()
         menu.delegate = self
@@ -56,43 +57,36 @@ final class Icon: NSObject, NSMenuDelegate {
 
     func update(_ chat: Chat) {
         self.chat = chat
-        leaving = nil
-        let now = Doing(rawValue: chat.doing) ?? .running
-        if now != doing {
-            doing = now
-            changed = Date()
-        }
+        isLeaving = false
+        doing = Doing(rawValue: chat.doing) ?? .running
+        player.show(doing)
         item.button?.toolTip = "\(doing.label): \(chat.about)"
         item.button?.setAccessibilityLabel("Claude chat, \(doing.label)")
     }
 
-    var isLeaving: Bool { leaving != nil }
-
     func leave() {
-        if leaving == nil { leaving = Date() }
+        isLeaving = true
+        player.leave()
     }
 
-    /// Draws the next frame. False once it has shrunk away.
+    /// Draws the next frame. False once it has left.
     func draw() -> Bool {
-        var size = min(1, -born.timeIntervalSinceNow / fade)
-        if let leaving {
-            size = 1 + leaving.timeIntervalSinceNow / fade
-            if size <= 0 { return false }
-        }
-        let shown = dots(doing, at: -changed.timeIntervalSinceNow)
+        let now = Date()
+        guard let dots = player.advance(min(0.1, now.timeIntervalSince(drawn))) else { return false }
+        drawn = now
+        let yellowNow = player.doing == .waiting
         // A template image is coloured by the menu bar, like the other icons. Yellow stays yellow.
-        let colour = doing == .waiting ? yellow : .black
-        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { _ in
-            for dot in shown {
-                let r = CGFloat(dot.radius * size) * side
-                let x = CGFloat(0.5 + (dot.x - 0.5) * size) * side
-                let y = CGFloat(0.5 + (dot.y - 0.5) * size) * side
+        let colour = yellowNow ? yellow : .black
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: true) { _ in
+            let unit = side / 48
+            for dot in dots {
                 colour.withAlphaComponent(CGFloat(dot.alpha)).setFill()
-                NSBezierPath(ovalIn: NSRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)).fill()
+                NSBezierPath(ovalIn: NSRect(x: CGFloat(dot.x - dot.width) * unit, y: CGFloat(dot.y - dot.height) * unit,
+                                            width: CGFloat(2 * dot.width) * unit, height: CGFloat(2 * dot.height) * unit)).fill()
             }
             return true
         }
-        image.isTemplate = doing != .waiting
+        image.isTemplate = !yellowNow
         item.button?.image = image
         return true
     }
