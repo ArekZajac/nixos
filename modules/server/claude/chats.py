@@ -20,16 +20,13 @@ READS = {"Read", "Grep", "Glob", "LS", "ToolSearch", "ListMcpResourcesTool", "Re
 EDITS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 AGENTS = {"Agent", "Task"}
 ASKS = {"AskUserQuestion", "ExitPlanMode"}
-# Most reading is done through Bash, so a command that starts with one of these is reading.
-LOOKS = re.compile(r"(?:cd\s+\S+\s*(?:&&|;|\n)\s*)?(?:cat|ls|head|tail|grep|rg|find|fd|tree|wc|stat|file|jq|sed -n"
-                   r"|git (?:-C \S+ )?(?:status|log|diff|show|fetch))\b")
-
 ENDED = re.compile(r"<task-id>([\w-]+)</task-id>")
 
 cache = {}              # transcript path -> (size, activity, prompt)
 
 
-def kind(name, given):
+def kind(name):
+    """As the desktop app's own dots have it: any command is running, whatever it does."""
     if name in ASKS:
         return "waiting"
     if name in EDITS:
@@ -38,8 +35,6 @@ def kind(name, given):
         return "agents"
     if name in READS:
         return "reading"
-    if name == "Bash":
-        return "reading" if LOOKS.match(str(given.get("command", "")).strip()) else "running"
     if name.startswith("Web") or "browser" in name.lower():
         return "web"
     return "running"
@@ -85,7 +80,7 @@ def activity(path):
             open_tools.pop(b.get("tool_use_id"), None)
         for b in content:
             if b.get("type") == "tool_use":
-                open_tools[b["id"]] = kind(b["name"], b.get("input") or {})
+                open_tools[b["id"]] = kind(b["name"])
     now = "agents" if agents and stopped else "thinking"
     if open_tools:
         now = "waiting" if "waiting" in open_tools.values() else list(open_tools.values())[-1]
