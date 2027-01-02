@@ -11,6 +11,7 @@ let
     kan = 3002;
     changedetection = 5000;
     browser = 6080;
+    chats = 3180;   # what each chat is doing, for the Mac's menu bar
   };
   # Claude's test copies of apps: listen on 127.0.0.1 with one of these ports.
   testPorts = lib.range 3170 3177;

@@ -7,6 +7,8 @@ server:  runs Claude Code, NixOS 26.11, an Acer laptop with a locked BIOS
 
 hosts/server/secure-boot.nix   boots with Secure Boot on through shim. Read it before touching the bootloader.
 modules/server/claude/         Claude Code, its limits, and the jobs that run unattended
+modules/server/claude/chats.py what each open chat is doing, for the Mac's menu bar
+mac/chat-dots/                 the menu bar app that shows it. On the Mac: mac/chat-dots/build.sh
 modules/server/containers/     one file per podman container
 modules/server/browser.nix     Chrome that Claude drives and that can be watched from a phone
 modules/server/database.nix    Postgres: the "facts" database, and databases for test copies of apps

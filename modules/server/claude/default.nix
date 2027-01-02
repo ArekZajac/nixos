@@ -126,7 +126,7 @@ let
   };
 in
 {
-  imports = [ ./jobs.nix ];
+  imports = [ ./jobs.nix ./chats.nix ];
 
   _module.args.claudeServer = { inherit home claude tools confined; };
 
